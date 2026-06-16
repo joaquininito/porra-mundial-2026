@@ -1,0 +1,60 @@
+name: Actualizar Resultados Mundial 2026
+
+on:
+  schedule:
+    # Se ejecuta cada 30 minutos
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+    # Permite ejecutar el workflow manualmente desde GitHub
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: write
+
+jobs:
+  update-results:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Inicializar package.json si no existe
+        run: |
+          if [ ! -f package.json ]; then
+            npm init -y
+          fi
+
+      - name: Instalar Playwright
+        run: |
+          npm install playwright
+
+      - name: Instalar Navegador Chromium y Dependencias del Sistema
+        run: |
+          npx playwright install --with-deps chromium
+
+      - name: Ejecutar script de actualización de Flashscore
+        run: |
+          node scripts/update_flashscore_results.js
+
+      - name: Confirmar y subir cambios (Commit & Push)
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data-live-results.js
+          
+          # Solo hacer commit si hay cambios en data-live-results.js
+          if ! git diff --cached --exit-code; then
+            git commit -m "Automated update of live results"
+            git push
+          else
+            echo "No hay nuevos resultados para actualizar."
+          fi
